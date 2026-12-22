@@ -6,6 +6,7 @@ per book (see ``Book.to_dict``).
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 import json
 import os
 from pathlib import Path
@@ -54,13 +55,23 @@ class Store:
         temporary.replace(self.path)
 
     def add(self, title: str, author: str, status: str = "to-read") -> Book:
+        return self.add_many([(title, author)], status=status)[0]
+
+    def add_many(
+        self, entries: Iterable[tuple[str, str]], status: str = "to-read"
+    ) -> list[Book]:
         books = self.load()
         next_id = max((book.id for book in books), default=0) + 1
-        book = Book(id=next_id, title=title, author=author)
-        book.move_to(status)
-        books.append(book)
-        self.save(books)
-        return book
+        added: list[Book] = []
+        for title, author in entries:
+            book = Book(id=next_id, title=title, author=author)
+            book.move_to(status)
+            books.append(book)
+            added.append(book)
+            next_id += 1
+        if added:
+            self.save(books)
+        return added
 
     def move(self, book_id: int, status: str) -> Book:
         books = self.load()
