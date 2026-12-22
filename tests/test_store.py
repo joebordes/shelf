@@ -43,6 +43,14 @@ class StoreTest(ShelfTestCase):
             (3, "I, Robot", "Isaac Asimov", "to-read"),
         ])
 
+    def test_add_many_with_no_entries_does_not_create_or_modify_shelf(self):
+        self.assertEqual(self.store.add_many([]), [])
+        self.assertFalse(self.shelf_path.exists())
+
+        existing = self.store.add("Dune", "Frank Herbert", "reading")
+        self.assertEqual(self.store.add_many([]), [])
+        self.assertEqual(Store(self.shelf_path).load(), [existing])
+
     def test_the_file_is_a_json_list_of_books(self):
         self.store.add("Dune", "Frank Herbert")
 

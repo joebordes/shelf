@@ -116,3 +116,65 @@ class ImportCommandTest(ShelfTestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn(":3: missing title or author", result.stderr)
         self.assertFalse(self.shelf_path.exists())
+
+    def test_import_skips_existing_and_duplicate_rows_and_preserves_progress(self):
+        import json
+
+        self.shelf("add", "Piranesi", "Susanna Clarke")
+        self.shelf("start", "1")
+        self.shelf("add", "Dune", "Frank Herbert")
+        self.shelf("finish", "2")
+        before = json.loads(self.shelf_path.read_text(encoding="utf-8"))
+
+        csv_file = self.write_csv(
+            "books.csv",
+            "title,author\n"
+            "A Wizard of Earthsea,Ursula K. Le Guin\n"
+            "Piranesi,Susanna Clarke\n"
+            "A Wizard of Earthsea,Ursula K. Le Guin\n"
+            "Dune,Frank Herbert\n"
+            '"I, Robot",Isaac Asimov\n',
+        )
+
+        result = self.shelf("import", csv_file)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "Added #3 [to-read] A Wizard of Earthsea by Ursula K. Le Guin",
+            "Skipped Piranesi by Susanna Clarke (already on shelf)",
+            "Skipped A Wizard of Earthsea by Ursula K. Le Guin (already on shelf)",
+            "Skipped Dune by Frank Herbert (already on shelf)",
+            "Added #4 [to-read] I, Robot by Isaac Asimov",
+        ])
+
+        after = json.loads(self.shelf_path.read_text(encoding="utf-8"))
+        self.assertEqual(after[:2], before)
+        self.assertEqual(
+            [(b["id"], b["title"], b["author"], b["status"]) for b in after],
+            [
+                (1, "Piranesi", "Susanna Clarke", "reading"),
+                (2, "Dune", "Frank Herbert", "done"),
+                (3, "A Wizard of Earthsea", "Ursula K. Le Guin", "to-read"),
+                (4, "I, Robot", "Isaac Asimov", "to-read"),
+            ],
+        )
+
+    def test_import_rerun_skips_all_rows_with_exit_code_zero(self):
+        csv_file = self.write_csv(
+            "books.csv",
+            "title,author\n"
+            "Piranesi,Susanna Clarke\n"
+            '"I, Robot",Isaac Asimov\n',
+        )
+
+        first = self.shelf("import", csv_file)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        snapshot = self.shelf_path.read_text(encoding="utf-8")
+
+        second = self.shelf("import", csv_file)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(second.stdout.splitlines(), [
+            "Skipped Piranesi by Susanna Clarke (already on shelf)",
+            "Skipped I, Robot by Isaac Asimov (already on shelf)",
+        ])
+        self.assertEqual(self.shelf_path.read_text(encoding="utf-8"), snapshot)

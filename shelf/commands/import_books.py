@@ -43,6 +43,21 @@ def read_csv_rows(path: Path) -> list[tuple[str, str]]:
 
 def run(args: argparse.Namespace, store: Store) -> int:
     rows = read_csv_rows(Path(args.file))
-    for book in store.add_many(rows):
-        print(f"Added {book}")
+    seen = {(book.title, book.author) for book in store.load()}
+    new_rows: list[tuple[str, str]] = []
+    outcomes: list[tuple[bool, tuple[str, str]]] = []
+    for entry in rows:
+        if entry in seen:
+            outcomes.append((False, entry))
+        else:
+            seen.add(entry)
+            new_rows.append(entry)
+            outcomes.append((True, entry))
+
+    added = iter(store.add_many(new_rows))
+    for was_added, (title, author) in outcomes:
+        if was_added:
+            print(f"Added {next(added)}")
+        else:
+            print(f"Skipped {title} by {author} (already on shelf)")
     return 0

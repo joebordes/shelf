@@ -21,12 +21,12 @@ Add a `python3 -m shelf import FILE` command to import books from a CSV file wit
 - [x] Print `Added <book>` for each imported book.
 - [x] Add unit and CLI tests in `tests/test_store.py` and `tests/test_cli.py`.
 
-### Task 2: Handle rows whose exact `title` and `author` are already on the shelf — Pending
+### Task 2: Handle rows whose exact `title` and `author` are already on the shelf — Done
 
-- [ ] Track exact `(title, author)` pairs seeded from `store.load()` and updated as new rows are accepted during an import.
-- [ ] Skip any row whose `(title, author)` is already present (either on the existing shelf or from an earlier row in the same CSV), leaving the existing book untouched and not allocating a new ID.
-- [ ] Print `Skipped <title> by <author> (already on shelf)` for each duplicate row while keeping `Added <book>` output for new books.
-- [ ] Add unit and CLI tests in `tests/test_store.py` and `tests/test_cli.py` covering:
+- [x] Track exact `(title, author)` pairs seeded from `store.load()` and updated as new rows are accepted during an import.
+- [x] Skip any row whose `(title, author)` is already present (either on the existing shelf or from an earlier row in the same CSV), leaving the existing book untouched and not allocating a new ID.
+- [x] Print `Skipped <title> by <author> (already on shelf)` for each duplicate row while keeping `Added <book>` output for new books.
+- [x] Add unit and CLI tests in `tests/test_store.py` and `tests/test_cli.py` covering:
   - Duplicates against existing shelf books (verifying `id` and `reading`/`done` progress stay intact).
   - Duplicate rows within the same CSV file.
   - Re-running `shelf import` on an already-imported CSV (exiting `0` with all rows skipped).
