@@ -57,3 +57,62 @@ class UsageTest(ShelfTestCase):
 
         self.assertEqual(result.returncode, 2)
         self.assertIn("usage: shelf", result.stderr)
+
+
+class ImportCommandTest(ShelfTestCase):
+    def write_csv(self, name: str, content: str) -> str:
+        path = self.home / name
+        path.write_text(content, encoding="utf-8")
+        return str(path)
+
+    def test_import_adds_new_books_including_quoted_commas(self):
+        self.shelf("add", "Dune", "Frank Herbert")
+        csv_file = self.write_csv(
+            "books.csv",
+            'title,author\n'
+            'Piranesi,Susanna Clarke\n'
+            '"I, Robot",Isaac Asimov\n',
+        )
+
+        result = self.shelf("import", csv_file)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "Added #2 [to-read] Piranesi by Susanna Clarke",
+            "Added #3 [to-read] I, Robot by Isaac Asimov",
+        ])
+        listed = self.shelf("list")
+        self.assertEqual(listed.stdout.splitlines(), [
+            "#1 [to-read] Dune by Frank Herbert",
+            "#2 [to-read] Piranesi by Susanna Clarke",
+            "#3 [to-read] I, Robot by Isaac Asimov",
+        ])
+
+    def test_import_missing_file_fails_cleanly(self):
+        result = self.shelf("import", "missing.csv")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("shelf: error: cannot read missing.csv:", result.stderr)
+
+    def test_import_requires_title_and_author_header(self):
+        csv_file = self.write_csv("bad_header.csv", "name,writer\nDune,Frank Herbert\n")
+
+        result = self.shelf("import", csv_file)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("expected CSV header with title,author", result.stderr)
+        self.assertFalse(self.shelf_path.exists())
+
+    def test_import_rejects_incomplete_row_without_partial_save(self):
+        csv_file = self.write_csv(
+            "incomplete.csv",
+            "title,author\n"
+            "Piranesi,Susanna Clarke\n"
+            "The Fifth Season,\n",
+        )
+
+        result = self.shelf("import", csv_file)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(":3: missing title or author", result.stderr)
+        self.assertFalse(self.shelf_path.exists())

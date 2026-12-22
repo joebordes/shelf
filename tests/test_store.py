@@ -27,6 +27,22 @@ class StoreTest(ShelfTestCase):
             (2, "Kindred", "reading"),
         ])
 
+    def test_add_many_continues_ids_from_existing_shelf(self):
+        self.store.add("Dune", "Frank Herbert")
+
+        added = self.store.add_many([
+            ("Piranesi", "Susanna Clarke"),
+            ("I, Robot", "Isaac Asimov"),
+        ])
+
+        self.assertEqual([b.id for b in added], [2, 3])
+        books = Store(self.shelf_path).load()
+        self.assertEqual([(b.id, b.title, b.author, b.status) for b in books], [
+            (1, "Dune", "Frank Herbert", "to-read"),
+            (2, "Piranesi", "Susanna Clarke", "to-read"),
+            (3, "I, Robot", "Isaac Asimov", "to-read"),
+        ])
+
     def test_the_file_is_a_json_list_of_books(self):
         self.store.add("Dune", "Frank Herbert")
 
